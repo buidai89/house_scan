@@ -3,40 +3,44 @@ import pandas as pd
 
 FEATURESERVER_URL = "https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/CRoSL_Layer_N/FeatureServer/0/query"
 
-
 def fetch_auckland_properties():
-    """
-    Fetch Auckland properties from CRoSL FeatureServer
-    """
-    params = {
-        "where": "Region='Auckland' AND Managed_By='Housing New Zealand'",  # Filter for Auckland
-        "outFields": "*",  # All available fields
-        "f": "json",
-        "returnGeometry": "false",
-        "resultRecordCount": 2000  # Batch limit, can loop for more
-    }
+    all_rows = []
+    batch_size = 2000
+    result_offset = 0
 
-    response = requests.get(FEATURESERVER_URL, params=params)
-    data = response.json()
+    while True:
+        params = {
+            "where": "Region='Auckland' AND Managed_By='Housing New Zealand'",
+            "outFields": "*",
+            "f": "json",
+            "returnGeometry": "false",
+            "resultRecordCount": batch_size,
+            "resultOffset": result_offset
+        }
 
-    if "features" not in data:
-        raise ValueError("No features found. Check query or server response.")
+        response = requests.get(FEATURESERVER_URL, params=params)
+        data = response.json()
 
-    rows = [f["attributes"] for f in data["features"]]
-    df = pd.DataFrame(rows)
-    df["listed_for_sale"] = False  # Placeholder column
+        if "features" not in data or not data["features"]:
+            break
+
+        rows = [f["attributes"] for f in data["features"]]
+        all_rows.extend(rows)
+
+        # Stop if less than batch size (last batch)
+        if len(rows) < batch_size:
+            break
+
+        result_offset += batch_size
+
+    df = pd.DataFrame(all_rows)
+    df["listed_for_sale"] = False
     return df
-
 
 def main():
     df = fetch_auckland_properties()
-
-    # Placeholder: implement TradeMe check function here
-    # Example: df["listed_for_sale"] = df["Title_No"].apply(trademe_check)
-
     df.to_csv("auckland_gov_properties.csv", index=False)
     print(f"Saved {len(df)} Auckland properties to CSV.")
-
 
 if __name__ == "__main__":
     main()
