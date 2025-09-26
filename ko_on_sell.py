@@ -62,8 +62,8 @@ def load_address():
 
 def main():
     # 1. Load properties
-    # df_props = fetch_auckland_properties()
-    # df_props.to_csv(HOUSING_NEW_ZEALAND, index=False)
+    df_props = fetch_auckland_properties()
+    df_props.to_csv(HOUSING_NEW_ZEALAND, index=False)
 
     # 2. Load NZ addresses CSV
     merged_df = load_address()
