@@ -2,6 +2,11 @@ import requests
 import pandas as pd
 
 FEATURESERVER_URL = "https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/CRoSL_Layer_N/FeatureServer/0/query"
+ADDRESSES_CSV = "nz-addresses.csv"
+AIMS_ADDRESS = "aims-address.csv"
+HOUSING_NEW_ZEALAND = "auckland_gov_properties.csv"
+HOUSING_NEW_ZEALAND_ADDRESS = "auckland_gov_properties_with_address.csv"
+
 
 def fetch_auckland_properties():
     all_rows = []
@@ -20,15 +25,12 @@ def fetch_auckland_properties():
 
         response = requests.get(FEATURESERVER_URL, params=params)
         data = response.json()
-
-        if "features" not in data or not data["features"]:
+        features = data.get("features", [])
+        if not features:
             break
 
-        rows = [f["attributes"] for f in data["features"]]
-        all_rows.extend(rows)
-
-        # Stop if less than batch size (last batch)
-        if len(rows) < batch_size:
+        all_rows.extend([f["attributes"] for f in features])
+        if len(features) < batch_size:
             break
 
         result_offset += batch_size
@@ -37,10 +39,35 @@ def fetch_auckland_properties():
     df["listed_for_sale"] = False
     return df
 
+
+def load_address():
+    # Load CSV files as strings
+    gov_df = pd.read_csv(HOUSING_NEW_ZEALAND, dtype=str)
+    aims_df = pd.read_csv(AIMS_ADDRESS, dtype=str)
+    nz_df = pd.read_csv(ADDRESSES_CSV, dtype=str)
+
+    # Normalize column names to lowercase
+    gov_df.columns = gov_df.columns.str.strip().str.lower()
+    aims_df.columns = aims_df.columns.str.strip().str.lower()
+    nz_df.columns = nz_df.columns.str.strip().str.lower()
+
+    # Merge aims-address.csv onto gov_df using 'parcel_id'
+    merged_df = gov_df.merge(aims_df[['parcel_id', 'address_id']], on='parcel_id', how='left')
+
+    # Merge nz-addresses.csv onto the result using 'address_id'
+    merged_df = merged_df.merge(nz_df[['address_id', 'full_address_ascii']], on='address_id', how='left')
+    return merged_df
+
+
 def main():
-    df = fetch_auckland_properties()
-    df.to_csv("auckland_gov_properties.csv", index=False)
-    print(f"Saved {len(df)} Auckland properties to CSV.")
+    # 1. Load properties
+    df_props = fetch_auckland_properties()
+    df_props.to_csv(HOUSING_NEW_ZEALAND, index=False)
+
+    # 2. Load NZ addresses CSV
+    merged_df = load_address()
+    merged_df.to_csv(HOUSING_NEW_ZEALAND_ADDRESS, index=False)
+
 
 if __name__ == "__main__":
     main()
