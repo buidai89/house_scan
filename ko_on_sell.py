@@ -90,11 +90,17 @@ def addresses_in_suburb(suburb=""):
     df.columns = df.columns.str.strip().str.lower()  # normalize column names
     if 'suburb_locality' not in df.columns or 'full_address_ascii' not in df.columns:
         raise ValueError("Required columns not found in the dataset.")
-
-    if not suburb or suburb.strip().lower() == "all":
-        addresses = df['full_address_ascii']
+    if isinstance(suburb, str):
+        if not suburb or suburb.strip().lower() == "all":
+            addresses = df['full_address_ascii']
+        else:
+            addresses = df[df['suburb_locality'].str.strip().str.lower() == suburb.strip().lower()][
+                'full_address_ascii']
+    elif isinstance(suburb, list):
+        suburbs_norm = [s.strip().lower() for s in suburb]
+        addresses = df[df['suburb_locality'].str.strip().str.lower().isin(suburbs_norm)]['full_address_ascii']
     else:
-        addresses = df[df['suburb_locality'].str.strip().str.lower() == suburb.strip().lower()]['full_address_ascii']
+        raise TypeError("suburb must be a string or a list of strings.")
 
     return addresses.dropna().tolist()
 
@@ -127,8 +133,11 @@ def main():
     # addresses_in_suburb("Manurewa")
 
     # 5. Find listing on Trademe
-    # addresses = addresses_in_suburb("all")  # or "Mount Wellington"
-    addresses = addresses_in_suburb("Manurewe")  # or "Mount Wellington"
+    addresses = addresses_in_suburb("all")
+    # addresses = addresses_in_suburb(["Manurewe", "Manurewa East", "Mangere East", "Otara", "Clendon Park", "Papatoetoe", "Conifer Grove", "Takanini", "Papakura"])
+    # addresses = addresses_in_suburb([ "One Tree Hill", "Mount Albert", "Remuera","Mount Wellington", "Sandringham", "Mount Roskill"])
+    # addresses = addresses_in_suburb(["Massey", "Grey Lynn", "Avondale", "Te Atatu Peninsula", "Point Chevalier", "Henderson", "Glen Eden"])
+    # addresses = addresses_in_suburb(["Birkdale", "Bayview", "Beach Haven"])
     for addr in addresses:
         try:
             if is_listed_for_sale(addr):
