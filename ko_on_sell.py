@@ -51,18 +51,19 @@ def load_address():
     aims_df.columns = aims_df.columns.str.strip().str.lower()
     nz_df.columns = nz_df.columns.str.strip().str.lower()
 
-    # Merge aims-address.csv onto gov_df using 'parcel_id'
-    merged_df = gov_df.merge(aims_df[['parcel_id', 'address_id']], on='parcel_id', how='left')
+    # Merge all columns from aims-address.csv onto gov_df using 'parcel_id'
+    merged_df = gov_df.merge(aims_df, on='parcel_id', how='left')
 
-    # Merge nz-addresses.csv onto the result using 'address_id'
-    merged_df = merged_df.merge(nz_df[['address_id', 'full_address_ascii']], on='address_id', how='left')
+    # Merge all columns from nz-addresses.csv onto the result using 'address_id'
+    merged_df = merged_df.merge(nz_df, on='address_id', how='left')
+
     return merged_df
 
 
 def main():
     # 1. Load properties
-    df_props = fetch_auckland_properties()
-    df_props.to_csv(HOUSING_NEW_ZEALAND, index=False)
+    # df_props = fetch_auckland_properties()
+    # df_props.to_csv(HOUSING_NEW_ZEALAND, index=False)
 
     # 2. Load NZ addresses CSV
     merged_df = load_address()
