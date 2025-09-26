@@ -1,5 +1,6 @@
 import requests
 import pandas as pd
+from bs4 import BeautifulSoup
 
 FEATURESERVER_URL = "https://services.arcgis.com/xdsHIIxuCWByZiCB/arcgis/rest/services/CRoSL_Layer_N/FeatureServer/0/query"
 ADDRESSES_CSV = "nz-addresses.csv"
@@ -73,25 +74,41 @@ def suburb_counts():
     counts = df.groupby('suburb_locality')['full_address_ascii'].count().sort_values(ascending=False)
     print(counts)
 
-def addresses_in_suburb(suburb):
+def addresses_in_suburb(suburb=""):
     """
-    Print all addresses in the given suburb_locality.
+    Return addresses in the given suburb_locality as a list.
 
     Args:
-        suburb (str): suburb_locality to filter by
+        suburb (str): suburb_locality to filter by.
+                      If 'all suburb' or empty, return all addresses.
+
+    Returns:
+        List of addresses (list of str)
     """
     # Load the merged CSV
     df = pd.read_csv(HOUSING_NEW_ZEALAND_ADDRESS, dtype=str)
     df.columns = df.columns.str.strip().str.lower()  # normalize column names
     if 'suburb_locality' not in df.columns or 'full_address_ascii' not in df.columns:
-        print("Required columns not found.")
-        return
-    addresses = df[df['suburb_locality'].str.strip().str.lower() == suburb.strip().lower()]['full_address_ascii']
-    if addresses.empty:
-        print(f"No addresses found for suburb_locality '{suburb}'.")
+        raise ValueError("Required columns not found in the dataset.")
+
+    if not suburb or suburb.strip().lower() == "all":
+        addresses = df['full_address_ascii']
     else:
-        for addr in addresses:
-            print(addr)
+        addresses = df[df['suburb_locality'].str.strip().str.lower() == suburb.strip().lower()]['full_address_ascii']
+
+    return addresses.dropna().tolist()
+
+def is_listed_for_sale(address):
+    """
+    Check if a property is listed for sale on Trade Me.
+    """
+    search_url = f"https://www.trademe.co.nz/a/property/residential/search?search_string={address.replace(' ', '+')}"
+    resp = requests.get(search_url)
+    soup = BeautifulSoup(resp.text, 'html.parser')
+
+    # Adjust the selector based on Trade Me page structure
+    listings = soup.find_all('div', class_='listing-card')
+    return len(listings) > 0
 
 def main():
     # 1. Load properties
@@ -106,7 +123,18 @@ def main():
     # suburb_counts()
 
     # 4. Search by suburb
+    # addresses_in_suburb("Sunnynook")
     # addresses_in_suburb("Manurewa")
+
+    # 5. Find listing on Trademe
+    # addresses = addresses_in_suburb("all")  # or "Mount Wellington"
+    addresses = addresses_in_suburb("Manurewe")  # or "Mount Wellington"
+    for addr in addresses:
+        try:
+            if is_listed_for_sale(addr):
+                print(f"Listing found: {addr}")
+        except Exception as e:
+            print(f"Error checking {addr}: {e}")
 
 if __name__ == "__main__":
     main()
