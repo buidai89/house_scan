@@ -60,6 +60,39 @@ def load_address():
     return merged_df
 
 
+def suburb_counts():
+    """
+    Print unique suburb_locality values and the count of addresses in each.
+    """
+    # Load the merged CSV
+    df = pd.read_csv(HOUSING_NEW_ZEALAND_ADDRESS, dtype=str)
+    df.columns = df.columns.str.strip().str.lower()  # normalize column names
+    if 'suburb_locality' not in df.columns:
+        print("Column 'suburb_locality' not found.")
+        return
+    counts = df.groupby('suburb_locality')['full_address_ascii'].count().sort_values(ascending=False)
+    print(counts)
+
+def addresses_in_suburb(suburb):
+    """
+    Print all addresses in the given suburb_locality.
+
+    Args:
+        suburb (str): suburb_locality to filter by
+    """
+    # Load the merged CSV
+    df = pd.read_csv(HOUSING_NEW_ZEALAND_ADDRESS, dtype=str)
+    df.columns = df.columns.str.strip().str.lower()  # normalize column names
+    if 'suburb_locality' not in df.columns or 'full_address_ascii' not in df.columns:
+        print("Required columns not found.")
+        return
+    addresses = df[df['suburb_locality'].str.strip().str.lower() == suburb.strip().lower()]['full_address_ascii']
+    if addresses.empty:
+        print(f"No addresses found for suburb_locality '{suburb}'.")
+    else:
+        for addr in addresses:
+            print(addr)
+
 def main():
     # 1. Load properties
     df_props = fetch_auckland_properties()
@@ -69,6 +102,11 @@ def main():
     merged_df = load_address()
     merged_df.to_csv(HOUSING_NEW_ZEALAND_ADDRESS, index=False)
 
+    # 3. list suburb
+    # suburb_counts()
+
+    # 4. Search by suburb
+    # addresses_in_suburb("Manurewa")
 
 if __name__ == "__main__":
     main()
